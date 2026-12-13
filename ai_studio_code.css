@@ -1,0 +1,11 @@
+body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+.topright{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.roomtag,.walletpill{font-size:10px;font-weight:700;letter-spacing:1.4px;color:var(--gold);border:1px solid #8c7145;border-radius:5px;padding:7px 11px;background:#171e29}
+.walletbtn{background:linear-gradient(135deg,#25364d,#162233);border:1px solid #8c7145;color:var(--gold);border-radius:5px;padding:9px 13px;font-size:10px;font-weight:800;letter-spacing:1.5px}
+.walletbtn:hover{border-color:var(--gold);filter:brightness(1.12)}
+.chainbar{max-width:510px;margin:0 auto 24px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center}
+.chainnote{font-size:11px;color:var(--muted);text-align:center;margin-top:8px}
+.claimbox{margin:16px 0;padding:16px;border:1px solid #8c7145;border-radius:8px;background:#141f2f;text-align:center}
+.claimbox a{color:var(--gold);font-weight:700;text-decoration:none}
+.claimbox a:hover{text-decoration:underline}
+.walletmini{font-size:9px;color:#8fa5bf;margin-left:6px;font-weight:600}
