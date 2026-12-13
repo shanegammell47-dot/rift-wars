@@ -1,0 +1,23 @@
+import { mkdirSync, copyFileSync } from 'node:fs';
+import { build } from 'esbuild';
+
+mkdirSync('dist', { recursive: true });
+copyFileSync('index.html', 'dist/index.html');
+copyFileSync('style.css', 'dist/style.css');
+
+await build({
+  entryPoints: ['src.js'],
+  outfile: 'dist/src.js',
+  bundle: true,
+  format: 'esm',
+  platform: 'browser',
+  target: ['es2020'],
+  minify: true,
+  define: {
+    global: 'globalThis',
+    'process.env.NODE_ENV': '"production"',
+  },
+  inject: ['./buffer-shim.js'],
+});
+
+console.log('Rift Wars Solana/Seeker frontend built in dist/.');
