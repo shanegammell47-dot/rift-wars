@@ -1,0 +1,92 @@
+name: Deploy Solana Program (sBPFv3)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install Solana CLI (Agave) & cargo-build-sbf
+        run: |
+          sh -c "$(curl -sSfL https://release.anza.xyz/stable/install)"
+          echo "$HOME/.local/share/solana/install/active_release/bin" >> $GITHUB_PATH
+          echo "$HOME/.cargo/bin" >> $GITHUB_PATH
+          export PATH="$HOME/.local/share/solana/install/active_release/bin:$HOME/.cargo/bin:$PATH"
+          cargo install cargo-build-sbf --force --locked
+          solana --version
+          cargo build-sbf --version
+
+      - name: Build sBPFv3 & Deploy to Solana Devnet
+        env:
+          SOLANA_RPC_URL: ${{ secrets.SOLANA_RPC_URL }}
+          SOLANA_AUTHORITY_SECRET: ${{ secrets.SOLANA_AUTHORITY_SECRET }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$SOLANA_AUTHORITY_SECRET" > wallet.json
+          WALLET_PUBKEY=$(solana-keygen pubkey wallet.json)
+          echo "Authority Wallet: $WALLET_PUBKEY"
+          solana balance wallet.json --url "$SOLANA_RPC_URL"
+
+          solana-keygen new --no-bip39-passphrase --silent --force -o program-keypair.json
+          PROGRAM_ID=$(solana-keygen pubkey program-keypair.json)
+          echo "PROGRAM_ID=$PROGRAM_ID" >> $GITHUB_ENV
+          echo "Generated Program ID: $PROGRAM_ID"
+
+          sed -i "s/declare_id!(\"[^\"]*\")/declare_id!(\"$PROGRAM_ID\")/" programs/rift_wars_chain/src/lib.rs
+
+          cargo build-sbf --arch v3 --tools-version v1.56 \
+            --manifest-path programs/rift_wars_chain/Cargo.toml \
+            --sbf-out-dir target/deploy
+
+          readelf -h target/deploy/rift_wars_chain.so | grep Flags
+
+          solana program deploy target/deploy/rift_wars_chain.so \
+            --program-id program-keypair.json \
+            --keypair wallet.json \
+            --url "$SOLANA_RPC_URL"
+
+      - name: Initialize GameConfig on Devnet
+        env:
+          SOLANA_RPC_URL: ${{ secrets.SOLANA_RPC_URL }}
+        run: |
+          npm install --no-audit --no-fund
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            import { createHash } from "node:crypto";
+            import { Connection, Keypair, PublicKey, SystemProgram, Transaction, TransactionInstruction, sendAndConfirmTransaction } from "@solana/web3.js";
+
+            const conn = new Connection(process.env.SOLANA_RPC_URL, "confirmed");
+            const authority = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(readFileSync("wallet.json", "utf8"))));
+            const programId = new PublicKey(process.env.PROGRAM_ID);
+            const [configPda] = PublicKey.findProgramAddressSync([Buffer.from("config")], programId);
+            const disc = createHash("sha256").update("global:initialize").digest().subarray(0, 8);
+            const ix = new TransactionInstruction({
+              programId,
+              keys: [
+                { pubkey: authority.publicKey, isSigner: true, isWritable: true },
+                { pubkey: configPda, isSigner: false, isWritable: true },
+                { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
+              ],
+              data: disc,
+            });
+            const sig = await sendAndConfirmTransaction(conn, new Transaction().add(ix), [authority]);
+            console.log("==========================================");
+            console.log("DEPLOYED & INITIALIZED ON SOLANA DEVNET!");
+            console.log("SOLANA_PROGRAM_ID:", programId.toBase58());
+            console.log("CONFIG PDA:", configPda.toBase58());
+            console.log("INIT TX:", "https://explorer.solana.com/tx/" + sig + "?cluster=devnet");
+            console.log("==========================================");
+          '
+
+      - name: Cleanup keypairs
+        if: always()
+        run: rm -f wallet.json program-keypair.json
