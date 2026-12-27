@@ -7,9 +7,8 @@
   "is_private": true,
   "enable_gpu": false,
   "enable_tpu": false,
-  "enable_internet": true,
-  "dataset_sources": ["shanegammell/rift-wars-sample"]
+  "enable_internet": false,
+  "dataset_sources": ["shanegammell/rift-wars-sample"],
   "competition_sources": [],
-  "kernel_sources": [],
-  "model_sources": []
+  "kernel_sources": []
 }
